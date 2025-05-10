@@ -20,16 +20,21 @@ GetCurrentWindowExe() {
 SendInputWithFocus(input, focus) {
     currentWindow := GetCurrentWindowExe()
     isFocusActive := WinActive(focus)
+    isWinExists := WinExist(focus)
 
     if (isFocusActive) {
         ; If the focus is already on the target window, send input directly.
         SendInput(input)
         return
     } else {
-        ; If the focus is not on the target window, activate it first.
-        WinActivate(focus)
-        SendInput(input)
-        Sleep(10)
+        ; If the focus is not on the target window, activate it first. But check if the window exists.
+        if (isWinExists) {
+            WinActivate(focus)
+            SendInput(input)
+            Sleep(10)
+        } else {
+            return
+        }
     }
 
     WinActivate("ahk_exe " . currentWindow)
@@ -40,7 +45,7 @@ SendInputWithFocus(input, focus) {
     key := FileRead(KEYPRESSES)
 
     if (key = "num1") {
-        Run("S:\cross-over.txt")
+        Run("S:\some-textfile.txt")
         return
     }
 
@@ -53,7 +58,7 @@ SendInputWithFocus(input, focus) {
         SendInputWithFocus("^!3", "ahk_exe obs64.exe")
         return
     }
-    
+
     if (key = "num4") {
         SendInputWithFocus("^+!1", "ahk_exe obs64.exe")
         return
