@@ -1,45 +1,114 @@
+-- ============================================================================
+-- LuaMacros script: turns a second keyboard into a macro keyboard.
+--
+-- You do NOT need to edit this file.
+--   * Keypresses are written to   %USERPROFILE%\.ahk\keypresses.txt
+--   * The chosen keyboard is kept %USERPROFILE%\.ahk\keyboard-id.txt
+-- On the first run (or when the saved keyboard is not found) LuaMacros asks
+-- you to press any key on the keyboard you want to use for macros. That choice
+-- is saved, and later starts are automatic and minimized to the tray.
+-- To choose a different keyboard, run "Reset Keyboard.cmd".
+--
+-- Every key press on the macro keyboard is written to keypresses.txt and then
+-- F24 is sent. scripts\macros.ahk reacts to F24 and reads that file.
+-- ============================================================================
 clear()
-local yourKeyboard = nil;
 
--- Setup Keyboard Identifier
-if yourKeyboard == nil then
-    lmc_assign_keyboard('MACROS');
-else
-    lmc_device_set_name('MACROS', yourKeyboard);
-end
+local DEVICE = 'MACROS'
+local dataDir = (os.getenv('USERPROFILE') or 'C:\\Users\\Public') .. '\\.ahk'
+local keypressFile = dataDir .. '\\keypresses.txt'
+local keyboardFile = dataDir .. '\\keyboard-id.txt'
 
-print('--- Welcome to Customized LuaMacros! ---')
-print('--- Please Read README.md File ---\r\n')
 lmc.minimizeToTray = true
 
--- Show AHK Keyboard ID
-if yourKeyboard == nil then
-    dev = lmc_get_devices()
-    local pattern = "#9&(%x+)&"
+local function readFile(path)
+    local f = io.open(path, 'r')
+    if not f then return nil end
+    local content = f:read('*a')
+    f:close()
+    return content
+end
 
-    for index, keyboard in pairs(dev) do
-        for key, value in pairs(keyboard) do
-            if key == 'Name' and value == 'MACROS' then
-                local extracted_id = string.match(keyboard.SystemId, pattern)
-                if extracted_id ~= nil then
-                    print('Selected Keyboard ID: ' .. extracted_id .. '\r\n')
-                else
-                    print('Selected Keyboard ID: ' .. keyboard.SystemId)
-                end
-            end
-        end
+local function writeFile(path, content)
+    local f, err = io.open(path, 'w')
+    if not f then
+        print('ERROR: cannot write ' .. path .. ' (' .. tostring(err) .. ')')
+        print('Run Setup.cmd again, it creates the folder for you.')
+        return false
+    end
+    f:write(content)
+    f:flush()
+    f:close()
+    return true
+end
+
+local function trim(s)
+    return (s:gsub('^%s+', ''):gsub('%s+$', ''))
+end
+
+-- lmc_device_set_name() matches with a regular expression, so the saved
+-- SystemId must be escaped ("\\?\HID#...{...}" contains regex characters).
+local function escapeRegex(s)
+    return (s:gsub('[\\%^%$%.|%?%*%+%(%)%[%]{}]', '\\%0'))
+end
+
+local function systemIdOf(name)
+    for _, device in pairs(lmc_get_devices()) do
+        if device.Name == name then return device.SystemId end
+    end
+    return nil
+end
+
+-- Try the saved keyboard: exact SystemId first, then vendor/product id only
+-- (the SystemId changes when the keyboard is plugged into another USB port).
+local function useSavedKeyboard(savedId)
+    if lmc_device_set_name(DEVICE, escapeRegex(savedId)) ~= '' then
+        return true
+    end
+
+    local hardwareId = savedId:match('VID_%x+&PID_%x+&MI_%x+') or savedId:match('VID_%x+&PID_%x+')
+    if hardwareId and lmc_device_set_name(DEVICE, escapeRegex(hardwareId)) ~= '' then
+        local newId = systemIdOf(DEVICE)
+        if newId then writeFile(keyboardFile, newId) end
+        print('Keyboard found on a different USB port, saved the new location.')
+        return true
+    end
+
+    return false
+end
+
+print('--- LuaMacros: macro keyboard ---')
+
+local savedId = readFile(keyboardFile)
+savedId = savedId and trim(savedId) or ''
+local ready = savedId ~= '' and useSavedKeyboard(savedId)
+
+if ready then
+    print('Using saved keyboard: ' .. savedId)
+    lmc_minimize()
+else
+    if savedId ~= '' then
+        print('Saved keyboard was not found (unplugged?). Choose it again.')
+    end
+    print('>>> Press any key on the keyboard you want to use for macros <<<')
+    lmc_assign_keyboard(DEVICE)
+
+    local newId = systemIdOf(DEVICE)
+    if newId and writeFile(keyboardFile, newId) then
+        print('Saved keyboard: ' .. newId)
+        print('Next time LuaMacros starts minimized and uses this keyboard automatically.')
+    end
+    print('Press keys on the macro keyboard to test. Then minimize this window.\r\n')
+end
+
+-- Write the key name for AHK and trigger the F24 hotkey in scripts\macros.ahk.
+local function sendToAHK(key)
+    if writeFile(keypressFile, key) then
+        lmc_send_keys('{F24}')
     end
 end
 
--- Write Keypresses
-sendToAHK = function(key)
-    local file = io.open("C:\\Users\\%USERNAME%\\.ahk\\keypresses.txt", "w") -- replace me!!!
-    file:write(key)
-    file:flush()
-    file:close()
-    lmc_send_keys('{F24}')
-end
-
+-- Key code -> key name. The names are what you use in scripts\macros.ahk.
 local config = {
     [45] = "insert",
     [36] = "home",
@@ -142,19 +211,15 @@ local config = {
     [string.byte('9')] = "9"
 }
 
--- define callback for whole device
-lmc_set_handler('MACROS', function(button, direction)
-    -- Ignoring upstrokes ensures keystrokes are not registered twice, but activates faster than ignoring downstrokes. It also allows press and hold behaviour
-    if (direction == 0) then
-        return
-    end -- ignore key upstrokes. 
-    if type(config[button]) == "string" then
-        print(' ')
-        print('Your key ID number is: ' .. button)
-        print('It was assigned string: ' .. config[button])
-        sendToAHK(config[button])
+lmc_set_handler(DEVICE, function(button, direction)
+    -- Ignore key-up events so every press fires once (and fires on key-down).
+    if direction == 0 then return end
+
+    local key = config[button]
+    if key then
+        print('Key ' .. button .. ' -> ' .. key)
+        sendToAHK(key)
     else
-        print(' ')
-        print('Not yet assigned: ' .. button)
+        print('Key ' .. button .. ' is not in the key list yet (add it to "config" in LuaMacros.lua)')
     end
 end)

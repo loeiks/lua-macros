@@ -1,80 +1,98 @@
-## How to Configure?
+# Macro keyboard (AutoHotkey v2 + LuaMacros)
 
-It's really easy to start with LuaMacros just make sure you install the necessary tools:
+Turns a second keyboard (or a numpad) into a macro keyboard on Windows 10 / 11.
+LuaMacros catches keys from that one keyboard only, and AutoHotkey runs your macro for that key.
 
-- [AHK](https://www.autohotkey.com/)
-- [LuaMacros](https://www.hidmacros.eu/download.php)
+Setup does not require editing any paths, usernames or keyboard IDs.
 
-If you have clonned this repo (or downloaded it) and installed AHK you are kinda ready. But before everything unzip the [downloaded `luamacros.zip` file](https://www.hidmacros.eu/download.php) to use `LuaMacros.exe` when unzipping, extract all files directly in `lua` folder don't create a new folder for extracted files, or later cut and paste files to `lua` folder.
+## Install
 
-> You can just open the .zip file and copy everything (or cut with CTRL+X) inside and paste directly inside /lua/ folder then delete the downlaoded .zip file.
+Choose **one** of these:
 
----
+**A. One line (nothing to download by hand).** Open PowerShell (`Win+X` → *Terminal* / *Windows PowerShell*), paste this and press Enter:
 
-### Step 1: Setup LuaMacros.exe and LuaMacros.lua
-
-Go to this directory on your Windows installation: `C:\Users\%USERNAME%\.ahk` 
-
-**OR**
-
-1. Go to `Users` folder.
-2. Then find your own user folder. (named as your username)
-3. Create a folder named `.ahk` in your user folder.
-
-Then create a new `TXT` file here named as `keypresses.txt`. You don't need to write anything inside just leave it empty.
-
-> This TXT file will be used by both your AHK scripts and LuaMacros to read keypresses from your secondary keyboard.
-
-Now you need to launch LuaMacros. Navigate to `lua` folder inside of this repo (`/lua/`) then run the `LuaMacros.exe`. After you launch the LuaMacros click to __printer like__ icon on the top left of the window. Then select the `LuaMacros.lua` file which is in the same directory as the `LuaMacros.exe`. This will load the `Lua` script, now you need to run this click to __play__ icon to run the script, after you run it you need to press **any** key on the keyboard you want to use for `AHK` macros/scripts.
-
-When you click any key on the desired keyboard you will see an ID which will be around 7-8 characters long, it might be directly shown you just like this: `0000AAA` or it might be something like this: `\\\\?\\HID#VID_3151&PID_3005&MI_00#9&3ABDDC5D&0&0000#{884B96C3-56EF-11D1-BC8C-00A0C91405DD}` if you see the long version it's because script was not able to detect the ID directly and instead shows the full version of `SystemId` which means you need to find it manually.
-
-But probably you will have the short basic version which is ready to **copy and paste**. Copy the selected keyboard ID and paste it to here:
-
-```lua
-clear()
-local keyboardIdentifier = '0000AAA';
-local yourKeyboard = '3ABDDC5D';
+```powershell
+irm https://raw.githubusercontent.com/loeiks/lua-macros/main/install.ps1 | iex
 ```
 
-Before everything close the LuaMacros.exe and exit it to avoid conflicts then replace the content/string in `yourKeyboard` variable and paste your own keyboard ID that you copied in LuaMacros.lua file (you can use text editor to launch that file) then save that file and close it.
+It downloads everything to `%USERPROFILE%\lua-macros` and runs the setup.
 
-Now follow the step 2 to complete the required setup.
+**B. Zip.** On GitHub, click *Code → Download ZIP*, extract it anywhere you like, and double-click **`Setup.cmd`**.
+(If Windows shows *"Windows protected your PC"*, click *More info → Run anyway*.)
 
-### Step 2: Setup AHK Macros
+### What setup does
 
-You can already see the example `AHK` scripts I created in `scripts` folder, you can read the scripts and understand how your main file should start. `luamacros_engine.ahk` is the key file which shows you how your scripts should start, in `macros.ahk` file you can see how I get the keypresses from the txt file we have created before. You also need this to actually understand which key is pressed. And this is the last part that you need to make a change.
+For each question, press Enter to answer yes.
 
-Find the path of your keypresses.txt file which should be in `C:\Users\%USERNAME%\.ahk\keypresses.txt` (you can copy paste this into file explorer) and you need to replace that %USERNAME% part with the actual username in your PC. You also need to change the same text in `LuaMacros.lua` file:
+1. Unblocks the downloaded files, so Windows doesn't show a security prompt every time a script runs.
+2. Creates `%USERPROFILE%\.ahk\keypresses.txt`.
+3. **Gets LuaMacros**: it tries several download sources, because the official site is often down:
+   our GitHub release → hidmacros.eu → archive.org copy → a backup mirror.
+   Every download is checked against a known SHA-256 of `LuaMacros.exe`, so a bad or changed file is never installed.
+   If you already downloaded `luamacros.zip` yourself, leave it in your **Downloads** folder (don't unzip it). Setup picks it up there.
+4. Finds **AutoHotkey v2**. If it's missing, setup offers to install it with `winget`, or opens the download page.
+5. Optionally starts everything when Windows starts. It adds a *Macro Keyboard* shortcut to the startup folder and replaces the old `LuaMacrosAutoRunner` shortcut.
+6. Starts everything.
 
-```lua
-local file = io.open("C:\\Users\\%USERNAME%\\.ahk\\keypresses.txt", "w") -- replace me!!!
+### First start
+
+LuaMacros opens and shows **"Press a key to identify device MACROS..."**.
+Press any key **on the keyboard you want to use for macros**. That's all.
+LuaMacros saves the keyboard to `%USERPROFILE%\.ahk\keyboard-id.txt`. From then on it starts minimized to the tray and uses that keyboard automatically.
+If you plug the keyboard into a different USB port, LuaMacros finds it again on its own.
+
+Picked the wrong keyboard? Double-click **`Reset Keyboard.cmd`**.
+
+## Writing macros
+
+Edit **`scripts/macros.ahk`**:
+
+```ahk
+Macros["num0"] := () => Run("calc.exe")
+Macros["num1"] := () => SendInput("^c")
+Macros["num2"] := () => SendInputWithFocus("^!2", "ahk_exe obs64.exe")
+Macros["num5"] := MyLongerMacro   ; a function defined in the same file
 ```
 
-**to**
+If you press a key that has no macro yet, a tooltip shows its name, so you don't need to look up key names.
+After editing, double-click `Start.ahk` (or use *Reload* from the AHK tray icon) to load the changes.
 
-```lua
-local file = io.open("C:\\Users\\loeiks\\.ahk\\keypresses.txt", "w") -- replace me!!!
+Key names come from the `config` table in `lua/LuaMacros.lua`. If a key prints "not in the key list" in the LuaMacros window, add its number there.
+
+## How it works
+
+```
+macro keyboard ──► LuaMacros (lua/LuaMacros.lua)
+                    │ writes key name to %USERPROFILE%\.ahk\keypresses.txt
+                    │ sends F24
+                    ▼
+                  AutoHotkey (scripts/luamacros_engine.ahk + macros.ahk)
+                    reads keypresses.txt on F24 → runs Macros[key]
 ```
 
-After you change that path in both files you are ready.
+| File                            | What it is                                                             |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| `Setup.cmd` / `tools/setup.ps1` | Setup / repair. Safe to run again at any time.                         |
+| `install.ps1`                   | The one-line installer (option A).                                     |
+| `Start.ahk`                     | Starts LuaMacros + the macro engine. The startup shortcut points here. |
+| `Reset Keyboard.cmd`            | Forget the saved keyboard and choose it again.                         |
+| `lua/LuaMacros.lua`             | LuaMacros script. Nothing to edit.                                     |
+| `scripts/macros.ahk`            | **Your macros.**                                                       |
 
-### Step 2: Setup Autolaunch (Optional)
+## Troubleshooting
 
-If you want to launch `LuaMacros.exe` and your AHK scripts automatically when Windows starts follow this step. You will see another file in the `lua` folder which is `LuaMacrosAutoRunner.ahk` (yes an AHK script) required to automatically launch the `LuaMacros.exe` with `LuaMacros.lua` file, run it and then minimize the application. Open that AHK script in the editor you use and replace the file paths for the `LuaMacros.exe` and `LuaMacros.lua` you will see my paths first.
+- **LuaMacros download failed everywhere**: open any link printed by setup in a browser, save `luamacros.zip` into Downloads, and run `Setup.cmd` again.
+- **`LuaMacros.exe` disappears / setup says Windows Security removed it**: Defender sometimes flags LuaMacros because it reads the keyboard (false positive). Open *Windows Security → Virus & threat protection → Protection history*, click *Allow* for LuaMacros, then run `Setup.cmd` again.
+  If it keeps happening, add the `lua` folder as an exclusion.
+- **Keys type normally instead of running macros**: LuaMacros isn't running or is using the wrong keyboard. Run `Start.ahk`, or `Reset Keyboard.cmd`.
+- **Nothing happens in some apps**: Windows does not let a normal app send keys to an app running *as administrator*.
 
-To find the paths select the `LuaMacros.exe` file and run `CTRL+SHIFT+C` which will copy the path of the file. Do the same for `Lua` script.
+## Maintainer: hosting the LuaMacros copy
 
-After you replaced the paths now run `WindowsKey+R` to launch `Run` on Windows then run this: `shell:startup` which will launch the folder of startup apps in Windows. While pressing `ALT` key drag the `LuaMacrosAutoRunner.ahk` script into that folder to create a shortcut for that `AHK` script.
+The first download source is a GitHub release asset of this repo: tag `luamacros`, file `luamacros.zip`.
+Release assets are not part of the repository source zip, so the repo stays free of `.exe` files (antivirus scanners flagged the repo when the exe was committed).
+To (re)publish it:
 
-In this way when you start Windows LuaMacros.exe will start just how you need it in minimized mode.
-
-### Step 3: Setup Autolaunch for AHK Scripts (Optional)
-
-You can also manually launch any AHK script you need but if you also want to automatically launch the scripts you can press `ALT` key and while holding `ALT` key drag and drop the any `AHK` script file you want to the startup apps folder in Windows.
-
-> To launch startup apps folder press `WindowsKey+R` on Windows and launch `Run` then run this command: `shell:startup`.
-
----
-
-Now you are ready to create your own custom scripts/macros and use them with LuaMacros. You can see some example macros/examples to see how I handle it, my files are in `scripts` folder.
+```sh
+gh release create luamacros luamacros.zip --title "LuaMacros (mirror)" --notes "Mirror of hidmacros.eu/luamacros.zip"
+```

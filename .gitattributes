@@ -1,0 +1,6 @@
+# Windows files: always CRLF, also in GitHub's "Download ZIP".
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+*.ahk  text eol=crlf
+*.lua  text eol=crlf
+*.md   text

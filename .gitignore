@@ -1,0 +1,8 @@
+# LuaMacros program files are downloaded by Setup.cmd, never committed
+# (antivirus scanners flag the repo/zip when the .exe is inside).
+lua/*.exe
+lua/*.dll
+lua/*.zip
+lua/samples/
+lua/xpl_lmc_plugin/
+*.zip

@@ -1,69 +1,69 @@
-; Specifies that this script requires AutoHotkey version 2.0 or later.
-#Requires AutoHotkey v2.0
+; Your macros live here. This file is included by luamacros_engine.ahk.
+;
+; How it works: LuaMacros writes the name of the key pressed on the macro
+; keyboard to keypresses.txt and sends F24. The F24 hotkey below reads that
+; name and runs the matching entry from the Macros map.
+;
+; Key names come from the "config" table in lua\LuaMacros.lua, for example:
+;   "num0".."num9", "numPlus", "numEnter", "a".."z", "0".."9", "F1".."F12",
+;   "enter", "space", "backspace", "up", "down", "left", "right" ...
+; Pressing a key that has no macro shows its name in a tooltip, so just press
+; it to find out the name.
+;
+; AHK modifier symbols:  ^ = CTRL   + = SHIFT   ! = ALT   # = WINDOWS
 
-#SingleInstance Force
-KEYPRESSES := "C:\Users\%USERNAME%\.ahk\keypresses.txt" ; replace me
+KEYPRESSES := EnvGet("USERPROFILE") "\.ahk\keypresses.txt"
 SendMode("Input")
 
-; AHK Modifier Keys with Short Symbols:
-; ^ = CTRL
-; + = SHIFT
-; ! = ALT
-; # = WINDOWS
+Macros := Map()
+Macros.CaseSense := "Off"
 
-GetCurrentWindowExe() {
-    activeHwnd := WinGetID("A")
-    exeName := WinGetProcessName(activeHwnd)
-    return exeName
-}
+; ---------------------------------------------------------------------------
+; Add your macros below:   Macros["<key name>"] := () => <action>
+; For more than one line, write a function and use:  Macros["num5"] := MyFunc
+; ---------------------------------------------------------------------------
 
-SendInputWithFocus(input, focus) {
-    currentWindow := GetCurrentWindowExe()
-    isFocusActive := WinActive(focus)
-    isWinExists := WinExist(focus)
+Macros["num0"] := () => Run("calc.exe")
+; Macros["num1"] := () => Run("notepad.exe")
+; Macros["num2"] := () => SendInputWithFocus("^!2", "ahk_exe obs64.exe")
+; Macros["num3"] := () => SendInput("Hello from the macro keyboard{Enter}")
 
-    if (isFocusActive) {
-        ; If the focus is already on the target window, send input directly.
-        SendInput(input)
-        return
-    } else {
-        ; If the focus is not on the target window, activate it first. But check if the window exists.
-        if (isWinExists) {
-            WinActivate(focus)
-            SendInput(input)
-            Sleep(10)
-        } else {
-            return
-        }
-    }
-
-    WinActivate("ahk_exe " . currentWindow)
-    return
-}
+; ---------------------------------------------------------------------------
 
 ~F24:: {
-    key := FileRead(KEYPRESSES)
-
-    if (key = "num1") {
-        Run("S:\some-textfile.txt")
+    try key := Trim(FileRead(KEYPRESSES))
+    catch {
+        Notify("Could not read " KEYPRESSES)
         return
     }
 
-    if (key = "num2") {
-        SendInputWithFocus("^!2", "ahk_exe obs64.exe")
+    if Macros.Has(key) {
+        Macros[key]()
         return
     }
 
-    if (key = "num3") {
-        SendInputWithFocus("^!3", "ahk_exe obs64.exe")
+    Notify('Key "' key '" has no macro yet (scripts\macros.ahk)')
+}
+
+; Small tooltip that disappears by itself (does not steal focus like MsgBox).
+Notify(text, ms := 1500) {
+    ToolTip(text)
+    SetTimer(() => ToolTip(), -ms)
+}
+
+; Sends keys to another window, then returns focus to the current one.
+SendInputWithFocus(keys, target) {
+    if WinActive(target) {
+        SendInput(keys)
         return
     }
-
-    if (key = "num4") {
-        SendInputWithFocus("^+!1", "ahk_exe obs64.exe")
+    if !WinExist(target)
         return
-    }
 
-    ; Warn user if key is not configured yet.
-    MsgBox("The key you pressed isn't configured yet in LuaMacros!", "LuaMacros Engine")
+    previous := WinExist("A")
+    WinActivate(target)
+    SendInput(keys)
+    Sleep(10)
+    if previous
+        WinActivate(previous)
 }
